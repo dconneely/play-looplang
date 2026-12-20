@@ -1,5 +1,5 @@
 #!/bin/sh
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 
 JAR_FILE="build/libs/looplang-1.0.0-SNAPSHOT.jar"
 
