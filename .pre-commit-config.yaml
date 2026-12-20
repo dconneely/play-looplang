@@ -1,33 +1,48 @@
-# Run with `prek` or `pre-commit`. Without default_install_hook_types, `install` wires only the
-# pre-commit stage and the commit-msg hooks never run.
+# Run by prek. `prek install` sets up the pre-commit and commit-msg hooks; default_stages keeps the
+# rest out of commit-msg.
 default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
 
 repos:
-  - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v5.0.0
+  - repo: builtin
     hooks:
       - id: trailing-whitespace
+        # Test data and resources are kept byte for byte
+        exclude: (^|/)src/(main|test)/resources/
       - id: end-of-file-fixer
+        # Test data and resources are kept byte for byte
+        exclude: (^|/)src/(main|test)/resources/
+      # Checks only: a fix would rewrite the CRLF in gradlew.bat
+      - id: mixed-line-ending
+        args: [--fix=no]
+        exclude: (^|/)src/(main|test)/resources/
       - id: check-yaml
+      - id: check-json
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-case-conflict
       - id: check-added-large-files
+      - id: check-shebang-scripts-are-executable
       - id: detect-private-key
 
-  - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.24.0
+  - repo: local
     hooks:
-      - id: gitleaks
+      - id: spotless-check
+        name: Spotless
+        language: system
+        entry: ./gradlew spotlessCheck --quiet
+        pass_filenames: false
+        files: \.(java|kts)$
 
-  # The owner's shared hooks. format-markdown (Prettier) and lint-markdown (markdownlint-cli2) carry
-  # their own config: prose wrapped at 100 columns and markdownlint's default rules. format-markdown
-  # runs first, since lint-markdown can't fix long lines. lint-commit-msg applies commitlint's
-  # Conventional Commits rules unchanged, lower-case subject included. sh-scripts-are-posix fails a
-  # `.sh` file whose shebang names Bash; name a Bash script `.bash`. check-pii rejects personal
-  # details in the staged diff and the commit message. Its skips are the owner's name and handle
-  # where they belong: the licence and CODEOWNERS. check-pii-files and check-pii-history run by
-  # hand: `prek run --stage manual check-pii-files --all-files`, and the same for
-  # check-pii-history.
+  # The owner's shared hooks. format-markdown (Prettier) runs before lint-markdown
+  # (markdownlint-cli2), which can't fix long lines. lint-commit-msg applies commitlint's
+  # Conventional Commits rules. sh-scripts-are-posix fails a `.sh` file whose shebang names Bash;
+  # name a Bash script `.bash`. check-pii rejects personal details in the staged diff and the commit
+  # message, with the patterns in ~/.config/check-pii/patterns; its skips are the owner's name in the
+  # licence and handle in CODEOWNERS. check-pii-files and check-pii-history run by hand:
+  # `prek run --stage manual check-pii-files --all-files`, and the same for check-pii-history.
   - repo: https://github.com/dconneely/hooks
-    rev: e448c9d8157c882c76c152deecb4bdf5007a58b6 # frozen: v0.3.1
+    rev: 90f15f65c8512bd171b175e109eb4f1cf1fba558 # frozen: v0.4.0
     hooks:
       - id: lint-commit-msg
       - id: format-markdown
@@ -46,3 +61,20 @@ repos:
         id: check-pii-files
       - <<: *check-pii
         id: check-pii-history
+
+  # Python rather than Docker, so a machine without Docker still gets it. gradlew is Gradle's, not
+  # ours to fix.
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: 745eface02aef23e168a8afb6b5737818efbea95 # frozen: v0.11.0.1
+    hooks:
+      - id: shellcheck
+        args: [--severity=warning]
+        exclude: ^gradlew$
+  # Staged changes only. Needs gitleaks on PATH (`scoop install gitleaks`).
+  - repo: local
+    hooks:
+      - id: gitleaks
+        name: Gitleaks (secret scanning)
+        language: system
+        entry: gitleaks git --pre-commit --staged --redact -v
+        pass_filenames: false
