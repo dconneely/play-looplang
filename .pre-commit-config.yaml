@@ -41,8 +41,14 @@ repos:
   # message, with the patterns in ~/.config/check-pii/patterns; its skips are the owner's name in the
   # licence and handle in CODEOWNERS. check-pii-files and check-pii-history run by hand:
   # `prek run --stage manual check-pii-files --all-files`, and the same for check-pii-history.
+  #
+  # gitleaks scans the staged changes and actionlint checks the workflows, each with the program on
+  # PATH. Two hooks run by hand: gitleaks-history scans every commit, and check-links checks links
+  # with lychee, since external hosts fail for reasons unrelated to a commit:
+  # `prek run --stage manual gitleaks-history`
+  # `prek run --stage manual check-links --all-files`
   - repo: https://github.com/dconneely/hooks
-    rev: e2b1dd1b9b6b72a44f9aecd3b9dc2afeca0e886f # frozen: v0.4.1
+    rev: 7c97245ef1fae31fc626ab0c69d1c0caaeb9a5c9 # frozen: v0.6.0
     hooks:
       - id: lint-commit-msg
       - id: format-markdown
@@ -61,6 +67,10 @@ repos:
         id: check-pii-files
       - <<: *check-pii
         id: check-pii-history
+      - id: check-links
+      - id: gitleaks
+      - id: gitleaks-history
+      - id: actionlint
 
   # Python rather than Docker, so a machine without Docker still gets it. gradlew is Gradle's, not
   # ours to fix.
@@ -70,19 +80,3 @@ repos:
       - id: shellcheck
         args: [--severity=warning]
         exclude: ^gradlew$
-  # Staged changes only. Needs gitleaks on PATH (`scoop install gitleaks`).
-  - repo: local
-    hooks:
-      - id: gitleaks
-        name: Gitleaks (secret scanning)
-        language: system
-        entry: gitleaks git --pre-commit --staged --redact -v
-        pass_filenames: false
-
-      # Checks the workflows, including ShellCheck on each `run:` step where ShellCheck is on PATH. Needs
-      # actionlint on PATH (`scoop install actionlint`).
-      - id: actionlint
-        name: actionlint (GitHub Actions workflows)
-        language: system
-        entry: actionlint
-        files: ^\.github/workflows/[^/]+\.ya?ml$
