@@ -78,3 +78,11 @@ repos:
         language: system
         entry: gitleaks git --pre-commit --staged --redact -v
         pass_filenames: false
+
+      # Checks the workflows, including ShellCheck on each `run:` step where ShellCheck is on PATH. Needs
+      # actionlint on PATH (`scoop install actionlint`).
+      - id: actionlint
+        name: actionlint (GitHub Actions workflows)
+        language: system
+        entry: actionlint
+        files: ^\.github/workflows/[^/]+\.ya?ml$
